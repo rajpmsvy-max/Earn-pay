@@ -78,23 +78,13 @@ import com.example.ui.screens.WithdrawalSheet
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.theme.PrimaryBlueLight
-import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.ads.MobileAds
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                MobileAds.initialize(this@MainActivity) {}
-            } catch (_: Exception) {
-                // Safe guard for Robolectric / environments without Play Services
-            }
-        }
         setContent {
             MyApplicationTheme {
                 EarnPayApp()
@@ -142,15 +132,26 @@ fun EarnPayApp(viewModel: EarnPayViewModel = viewModel()) {
     }
 
     LaunchedEffect(
+        isUserLoggedIn,
         isConfigReady,
         appConfig.adsEnabled,
         appConfig.adNetworkProvider,
         appConfig.unityGameId,
         appConfig.useTestAds
     ) {
-        if (isConfigReady &&
-            appConfig.adsEnabled &&
-            !appConfig.adNetworkProvider.equals("ADMOB", ignoreCase = true) &&
+        if (!isUserLoggedIn || !isConfigReady || !appConfig.adsEnabled) return@LaunchedEffect
+
+        val useAdMob = appConfig.adNetworkProvider.equals("ADMOB", ignoreCase = true) ||
+            appConfig.adNetworkProvider.equals("BOTH", ignoreCase = true)
+        if (useAdMob) {
+            try {
+                MobileAds.initialize(context.applicationContext) {}
+            } catch (_: Exception) {
+                // Safe guard for environments without Google Play Services
+            }
+        }
+
+        if (!appConfig.adNetworkProvider.equals("ADMOB", ignoreCase = true) &&
             appConfig.unityGameId.isNotBlank()
         ) {
             UnityAdsController.ensureInitialized(
