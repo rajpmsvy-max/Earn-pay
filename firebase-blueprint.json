@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account, wallet balance, points, spin & mission counters",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "username": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "uniqueUserId": { "type": "string" },
+        "totalPoints": { "type": "integer" },
+        "cashBalance": { "type": "number" },
+        "totalEarnings": { "type": "number" },
+        "adTokens": { "type": "integer" },
+        "dailyCheckInStreak": { "type": "integer" },
+        "lastCheckInTimestamp": { "type": "integer" },
+        "spinsUsedToday": { "type": "integer" },
+        "lastSpinDayKey": { "type": "string" },
+        "dailyAdsWatchedToday": { "type": "integer" },
+        "lastAdDayKey": { "type": "string" },
+        "dailyMissionsClaimedDayKey": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "totalReferrals": { "type": "integer" },
+        "memberTier": { "type": "string" },
+        "isOwner": { "type": "boolean" },
+        "isRegistered": { "type": "boolean" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "totalPoints", "cashBalance"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII leaderboard summary for top earners",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "uniqueUserId": { "type": "string" },
+        "totalPoints": { "type": "integer" },
+        "totalReferrals": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "uniqueUserId", "totalPoints", "totalReferrals", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Owner-managed monetization, 1500 pts/USD rate, Spin Wheel, Surveys, Offerwalls, and Ad SDK config",
+      "type": "object",
+      "properties": {
+        "ownerProfitMarginPercent": { "type": "integer" },
+        "pointsPerDollar": { "type": "integer" },
+        "minimumWithdrawalUsd": { "type": "number" },
+        "spinWheelEnabled": { "type": "boolean" },
+        "dailySpinLimit": { "type": "integer" },
+        "requireAdBeforeSpin": { "type": "boolean" },
+        "requireAdToClaimSpin": { "type": "boolean" },
+        "spinSliceRewardsCsv": { "type": "string" },
+        "dailyMissionBonusCoins": { "type": "integer" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account and wallet data"
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII top earners leaderboard"
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Owner monetization settings"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Owner-published CPA/Survey tasks"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "Campaign",
+      "description": "Promoted app campaigns"
+    },
+    "/task_submissions/{subId}": {
+      "schema": "TaskSubmission",
+      "description": "User proof submissions"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User points and cash transaction history"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "Withdrawal",
+      "description": "User withdrawal requests"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User reward and status notifications"
+    },
+    "/referral_codes/{code}": {
+      "schema": "ReferralCode",
+      "description": "Referral lookup records"
+    },
+    "/referrals/{referralId}": {
+      "schema": "Referral",
+      "description": "Referral attribution records"
+    }
+  }
+}

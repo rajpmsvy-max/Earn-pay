@@ -1,0 +1,38 @@
+{
+  "project_info": {
+    "project_number": "21938035672",
+    "project_id": "earnmaster-75316",
+    "storage_bucket": "earnmaster-75316.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:21938035672:android:6ddd12e8beb1fa249d70ad",
+        "android_client_info": {
+          "package_name": "com.aistudio.earnpay.rqwvnm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "21938035672-ik9666j5p2jgqo6ftt7m5f1tr2qv0n9h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.earnpay.rqwvnm",
+            "certificate_hash": "d8433603927abefedcfa5369be8ac09812550c68"
+          }
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvAX8g7QmWLw5VQpLjE4jkatC7zX2MV8c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

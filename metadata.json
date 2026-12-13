@@ -1,0 +1,6 @@
+{
+  "name": "Earn & Pay",
+  "description": "Complete tasks, participate in surveys, explore sponsored offers, and earn rewards with Earn & Pay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

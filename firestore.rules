@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isAuthenticated() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == "rajpmsvy@gmail.com" &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOwner == true)
+      );
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll(['userId', 'username', 'uniqueUserId', 'totalPoints', 'totalReferrals', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'username', 'uniqueUserId', 'totalPoints', 'totalReferrals', 'updatedAt']) &&
+             data.userId == userId &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+             data.uniqueUserId is string && data.uniqueUserId.size() <= 30 &&
+             data.totalPoints is int && data.totalPoints >= 0 &&
+             data.totalReferrals is int && data.totalReferrals >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Users collection (Zero-cheat + bounded Spin Wheel / Daily Mission coin credits)
+    match /users/{userId} {
+      allow get: if isUser(userId) || isOwner();
+      allow list: if isOwner();
+
+      allow create: if isValidId(userId) && isUser(userId) &&
+        incoming().userId == userId &&
+        incoming().totalPoints == 0 &&
+        incoming().cashBalance == 0 &&
+        incoming().totalEarnings == 0 &&
+        incoming().adTokens == 0 &&
+        incoming().username is string && incoming().username.size() <= 80 &&
+        (!incoming().keys().hasAny(['isOwner']) ||
+         incoming().isOwner == false ||
+         (request.auth.token.email == "rajpmsvy@gmail.com" && request.auth.token.email_verified == true));
+
+      allow update: if isValidId(userId) && (isOwner() || (
+        isUser(userId) &&
+        !incoming().diff(existing()).affectedKeys().hasAny([
+          'isOwner', 'totalEarnings', 'userId', 'email', 'uniqueUserId', 'referralCode', 'createdAt'
+        ]) &&
+        incoming().totalPoints >= 0 &&
+        incoming().cashBalance >= 0 &&
+        (
+          // Branch A: Points conversion to cash (totalPoints strictly decreases, cash increase bounded)
+          (
+            incoming().totalPoints < existing().totalPoints &&
+            incoming().cashBalance <= existing().cashBalance + ((existing().totalPoints - incoming().totalPoints) / 10.0) + 0.01
+          ) ||
+          // Branch B: Withdrawal deduction, profile edit, adTokens, daily check-in, or bounded Spin/Mission reward (<= +50 pts per verified action)
+          (
+            incoming().cashBalance <= existing().cashBalance &&
+            incoming().totalPoints >= existing().totalPoints &&
+            incoming().totalPoints <= existing().totalPoints + 50
+          )
+        )
+      ));
+
+      allow delete: if isValidId(userId) && (isUser(userId) || isOwner());
+    }
+
+    // 2. Public Non-PII Leaderboard collection (NO emails or phone numbers allowed)
+    match /leaderboard/{userId} {
+      allow get, list: if isAuthenticated();
+
+      allow create, update: if isValidId(userId) && (
+        isOwner() || (
+          isUser(userId) &&
+          isValidLeaderboardEntry(incoming(), userId)
+        )
+      );
+
+      allow delete: if isValidId(userId) && (isUser(userId) || isOwner());
+    }
+
+    // 3. App Monetization Config (Owner-controlled profit margin, 1500 pts/$, Spin Wheel, Survey/Offerwall URLs)
+    match /app_config/{configId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if isOwner();
+    }
+
+    // 4. Direct App Download / CPA Tasks
+    match /tasks/{taskId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if isOwner();
+    }
+
+    // 5. App Promotion Campaigns
+    match /campaigns/{campaignId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isValidId(campaignId) && isAuthenticated() &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().completedInstalls == 0 &&
+        incoming().spentBudget == 0;
+      allow update, delete: if isValidId(campaignId) && (isOwner() || (isAuthenticated() && existing().createdBy == request.auth.uid));
+    }
+
+    // 6. Offer / Campaign Proof Submissions (Pending -> Owner Approve/Reject)
+    match /task_submissions/{subId} {
+      allow get: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow list: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow create: if isValidId(subId) && isAuthenticated() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == "PENDING";
+      allow update, delete: if isValidId(subId) && isOwner();
+    }
+
+    // 7. Transactions Ledger
+    match /transactions/{transactionId} {
+      allow get: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow list: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow create: if isValidId(transactionId) && (isOwner() || (
+        isAuthenticated() &&
+        incoming().userId == request.auth.uid &&
+        incoming().pointsChange <= 50 &&
+        (incoming().category != "EARNING" || incoming().pointsChange <= 50)
+      ));
+      allow update, delete: if isValidId(transactionId) && isOwner();
+    }
+
+    // 8. Withdrawals Queue
+    match /withdrawals/{withdrawalId} {
+      allow get: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow list: if isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+      allow create: if isValidId(withdrawalId) && isAuthenticated() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == "PENDING" &&
+        incoming().amount >= 1.0;
+      allow update, delete: if isValidId(withdrawalId) && isOwner();
+    }
+
+    // 9. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isAuthenticated() &&
+        (existing().userId == request.auth.uid || existing().userId == "ALL" || isOwner());
+      allow list: if isAuthenticated() &&
+        (existing().userId == request.auth.uid || existing().userId == "ALL" || isOwner());
+      allow update: if isValidId(notificationId) && isAuthenticated() && existing().userId == request.auth.uid;
+      allow create: if isValidId(notificationId) && (isOwner() || (isAuthenticated() && incoming().userId == request.auth.uid));
+      allow delete: if isValidId(notificationId) && isAuthenticated() && (existing().userId == request.auth.uid || isOwner());
+    }
+
+    // 10. Referral Code Lookup
+    match /referral_codes/{code} {
+      allow get, list: if isAuthenticated();
+      allow create: if isValidId(code) && isAuthenticated() && incoming().userId == request.auth.uid;
+      allow update, delete: if isValidId(code) && (isOwner() || (isAuthenticated() && existing().userId == request.auth.uid));
+    }
+
+    // 11. Referral Records
+    match /referrals/{referralId} {
+      allow get, list: if isAuthenticated() &&
+        (existing().referrerUserId == request.auth.uid ||
+         existing().referredUserId == request.auth.uid ||
+         isOwner());
+      allow create: if isValidId(referralId) && isAuthenticated() &&
+        referralId == request.auth.uid &&
+        incoming().referredUserId == request.auth.uid;
+      allow update, delete: if isValidId(referralId) && isOwner();
+    }
+  }
+}
